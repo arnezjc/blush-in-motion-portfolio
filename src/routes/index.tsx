@@ -1,6 +1,9 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import portrait from "@/assets/portrait.jpg.asset.json";
+import mePhoto from "@/assets/arnish_de.jpg.asset.json";
+import { getContent } from "@/lib/content.functions";
+import type { SiteContent, Project } from "@/lib/content";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -13,7 +16,10 @@ export const Route = createFileRoute("/")({
       { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
+  loader: () => getContent(),
   component: Index,
+  errorComponent: () => <div className="p-10">This page didn't load.</div>,
+  notFoundComponent: () => <div className="p-10">Not found</div>,
 });
 
 /* Pointer position as CSS vars (-1..1) on <html>, smoothed with rAF — no React re-renders. */
@@ -124,7 +130,7 @@ function Scatter({ text, className = "" }: { text: string; className?: string })
   );
 }
 
-function Hero() {
+function Hero({ c }: { c: SiteContent }) {
   return (
     <section className="grain relative isolate flex min-h-screen items-center overflow-hidden bg-ink" style={{ backgroundImage: "var(--hero-glow)" }}>
       {/* Portrait */}
@@ -142,7 +148,7 @@ function Hero() {
       <div className="pointer-events-none absolute bottom-[4%] right-[2%] h-28 w-20 bg-secondary mix-blend-multiply" style={depth(90, 60)} />
 
       <div className="relative z-10 mx-auto w-full max-w-7xl px-6 md:px-12">
-        <p className="animate-rise mb-6 font-sans text-sm uppercase tracking-[0.4em] text-muted-foreground">Arnish De — Portfolio ’26</p>
+        <p className="animate-rise mb-6 font-sans text-sm uppercase tracking-[0.4em] text-muted-foreground">{c.name} — {c.tagline}</p>
         <h1 className="font-display uppercase leading-[0.85] italic" style={{ transform: "skewX(-8deg)" }}>
           {(["Graphic", "Design"] as const).map((word, wi) => (
             <span key={word} className="relative block overflow-visible">
@@ -191,19 +197,15 @@ function Marquee() {
   );
 }
 
-const projects = [
-  { title: "Neon Riot", kind: "Gig poster series", year: "2026", tone: "bg-primary text-primary-foreground" },
-  { title: "Saffron & Co", kind: "Brand identity", year: "2025", tone: "bg-secondary text-secondary-foreground" },
-  { title: "Static Bloom", kind: "Album artwork", year: "2025", tone: "bg-accent text-accent-foreground" },
-  { title: "Kolkata Nights", kind: "Editorial zine", year: "2024", tone: "bg-card text-card-foreground" },
-];
+const tones = ["bg-primary text-primary-foreground", "bg-secondary text-secondary-foreground", "bg-accent text-accent-foreground", "bg-card text-card-foreground"];
 
-function TiltCard({ p, i }: { p: (typeof projects)[number]; i: number }) {
+function TiltCard({ p, i }: { p: Project; i: number }) {
+  const tone = tones[i % tones.length] ?? "";
   return (
     <a
       href="#contact"
       data-cursor="Open"
-      className={`group relative flex aspect-[4/5] flex-col justify-between overflow-hidden p-8 transition-transform duration-300 ease-out [transform-style:preserve-3d] ${p.tone}`}
+      className={`group relative flex aspect-[4/5] flex-col justify-between overflow-hidden p-8 transition-transform duration-300 ease-out [transform-style:preserve-3d] ${tone}`}
       onPointerMove={(e) => {
         const r = e.currentTarget.getBoundingClientRect();
         const px = (e.clientX - r.left) / r.width - 0.5;
@@ -214,14 +216,20 @@ function TiltCard({ p, i }: { p: (typeof projects)[number]; i: number }) {
       }}
       onPointerLeave={(e) => { e.currentTarget.style.transform = ""; }}
     >
+      {p.imageUrl && (
+        <>
+          <img src={p.imageUrl} alt={p.title} loading="lazy" className="absolute inset-0 h-full w-full object-cover transition-transform duration-700 group-hover:scale-105" />
+          <div className="absolute inset-0 bg-linear-to-t from-ink/90 via-ink/20 to-transparent" />
+        </>
+      )}
       <div className="pointer-events-none absolute inset-0 opacity-0 transition-opacity duration-300 group-hover:opacity-100" style={{ background: "radial-gradient(circle at var(--gx) var(--gy), oklch(1 0 0 / 0.35), transparent 45%)" }} />
-      <div className="flex justify-between font-sans text-sm uppercase tracking-widest opacity-80">
+      <div className={`relative flex justify-between font-sans text-sm uppercase tracking-widest opacity-80 ${p.imageUrl ? "text-foreground" : ""}`}>
         <span>0{i + 1}</span><span>{p.year}</span>
       </div>
       <div className="font-display text-[5rem] leading-none uppercase italic opacity-20 transition-transform duration-500 group-hover:translate-x-4 group-hover:opacity-40" aria-hidden>
-        {p.title.split(" ")[0]}
+        {p.imageUrl ? "" : p.title.split(" ")[0]}
       </div>
-      <div style={{ transform: "translateZ(40px)" }}>
+      <div className={`relative ${p.imageUrl ? "text-foreground" : ""}`} style={{ transform: "translateZ(40px)" }}>
         <h3 className="font-display text-4xl uppercase">{p.title}</h3>
         <p className="mt-1 font-sans text-sm opacity-80">{p.kind}</p>
       </div>
@@ -229,7 +237,7 @@ function TiltCard({ p, i }: { p: (typeof projects)[number]; i: number }) {
   );
 }
 
-function Work() {
+function Work({ projects }: { projects: Project[] }) {
   return (
     <section id="work" className="mx-auto max-w-7xl px-6 py-32 md:px-12">
       <div className="mb-16 flex flex-wrap items-end justify-between gap-6">
@@ -238,27 +246,29 @@ function Work() {
       </div>
       <div className="grid gap-8 sm:grid-cols-2">
         {projects.map((p, i) => (
-          <div key={p.title} className={i % 2 ? "sm:mt-24" : ""}><TiltCard p={p} i={i} /></div>
+          <div key={p.id} className={i % 2 ? "sm:mt-24" : ""}><TiltCard p={p} i={i} /></div>
         ))}
       </div>
     </section>
   );
 }
 
-function About() {
+function About({ c }: { c: SiteContent }) {
   return (
     <section className="relative overflow-hidden border-t border-border py-32">
       <div className="mx-auto grid max-w-7xl gap-12 px-6 md:grid-cols-[1fr_1.4fr] md:px-12">
         <div className="relative aspect-square overflow-hidden" data-cursor="Hey">
-          <img src={portrait.url} alt="" loading="lazy" className="h-full w-full scale-110 object-cover grayscale transition duration-700 hover:scale-100 hover:grayscale-0" style={depth(-10, -10, "scale(1.1)")} />
+          <img src={mePhoto.url} alt={`Photo of ${c.name}`} loading="lazy" className="h-full w-full object-cover object-top grayscale transition duration-700 hover:grayscale-0" style={depth(-10, -10, "scale(1.1)")} />
         </div>
         <div className="flex flex-col justify-center">
           <p className="font-sans text-sm uppercase tracking-[0.4em] text-primary">About</p>
           <p className="mt-6 font-display text-4xl uppercase leading-tight md:text-6xl">
-            I make design that <span className="hover-jitter inline-block text-primary">shouts</span>, posters that <span className="hover-jitter inline-block text-secondary">stick</span>, and brands people <span className="text-outline">remember.</span>
+            {c.about.split(" ").map((w, i) => (
+              <span key={i} className={`hover-jitter inline-block ${i % 5 === 3 ? "text-primary" : ""}`}>{w}&nbsp;</span>
+            ))}
           </p>
           <div className="mt-10 grid grid-cols-3 gap-6 font-sans">
-            {[["5+", "Years"], ["80+", "Projects"], ["∞", "Coffee"]].map(([n, l]) => (
+            {[[c.experience, "Years"], [c.projectsCount, "Projects"], [c.extraStatValue, c.extraStatLabel]].map(([n, l]) => (
               <div key={l} className="border-t border-border pt-4">
                 <div className="font-display text-5xl text-primary">{n}</div>
                 <div className="text-sm uppercase tracking-widest text-muted-foreground">{l}</div>
@@ -271,26 +281,27 @@ function About() {
   );
 }
 
-function Contact() {
+function Contact({ c }: { c: SiteContent }) {
   return (
     <section id="contact" className="grain relative overflow-hidden bg-ink py-40 text-center" style={{ backgroundImage: "var(--hero-glow)" }}>
       <p className="font-sans text-sm uppercase tracking-[0.4em] text-muted-foreground">Got a project?</p>
       <h2 className="mt-6 font-display text-[18vw] uppercase italic leading-none md:text-[11vw]">
-        <Magnetic href="mailto:hello@arnishde.com" data-cursor="Mail" className="text-primary">
+        <Magnetic href={`mailto:${c.email}`} data-cursor="Mail" className="text-primary">
           Let’s talk
         </Magnetic>
       </h2>
       <div className="mt-12 flex justify-center gap-8 font-sans text-sm uppercase tracking-widest">
-        {["Instagram", "Behance", "LinkedIn"].map((s) => (
-          <Magnetic key={s} href="#" className="hover:text-primary">{s}</Magnetic>
+        {c.socials.filter((s) => s.url && s.label).map((s) => (
+          <Magnetic key={s.label} href={s.url} className="hover:text-primary">{s.label}</Magnetic>
         ))}
       </div>
-      <p className="mt-24 font-sans text-xs text-muted-foreground">© 2026 Arnish De</p>
+      <p className="mt-24 font-sans text-xs text-muted-foreground">© 2026 {c.name}</p>
     </section>
   );
 }
 
 function Index() {
+  const c = Route.useLoaderData();
   usePointerVars();
   return (
     <main className="bg-background text-foreground">
@@ -302,11 +313,11 @@ function Index() {
           <a href="#contact" className="hover:text-primary">Contact</a>
         </div>
       </nav>
-      <Hero />
+      <Hero c={c} />
       <div className="py-10"><Marquee /></div>
-      <Work />
-      <About />
-      <Contact />
+      <Work projects={c.projects} />
+      <About c={c} />
+      <Contact c={c} />
     </main>
   );
 }
