@@ -28,3 +28,7 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+# AGENTS.md
+
+- Pointer-driven parallax uses --mx/--my CSS vars on <html> updated via rAF (src/routes/index.tsx) — avoids React re-renders on mouse move.
+- Hero portrait is cropped from the user-supplied landing page PDF and served as a Lovable asset.
